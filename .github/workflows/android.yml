@@ -33,15 +33,41 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Install Android NDK and CMake
+      - name: Install Android NDK, CMake and build tools
         run: |
           yes | sdkmanager --licenses
-          sdkmanager "ndk;27.3.13750724" "cmake;3.22.1"
+          sdkmanager "ndk;27.3.13750724" "cmake;3.22.1" "build-tools;35.0.0"
 
       - name: Fetch Amethyst engine and submodules
         run: |
           git clone --branch v3_openjdk --depth 1 --recurse-submodules --shallow-submodules \
             https://github.com/AngelAuraMC/Amethyst-Android.git upstream
+
+      - name: Restore persistent MobCraft signing key
+        uses: actions/cache@v4
+        with:
+          path: upstream/app_pojavlauncher/debug.keystore
+          key: mobcraft-debug-keystore-rsa2048-v1
+
+      - name: Create modern signing key if needed
+        run: |
+          set -euo pipefail
+          KEYSTORE="upstream/app_pojavlauncher/debug.keystore"
+          if [ ! -s "$KEYSTORE" ]; then
+            rm -f "$KEYSTORE"
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -sigalg SHA256withRSA \
+              -validity 10000 \
+              -dname "CN=MobCraft Debug,O=MobCraft,C=US" \
+              -noprompt
+          fi
+          keytool -list -v -keystore "$KEYSTORE" -storepass android -alias androiddebugkey | grep -E "Alias name:|Entry type:|SHA256:"
 
       - name: Apply MobCraft branding
         run: python3 scripts/brand_upstream.py upstream
@@ -52,7 +78,7 @@ jobs:
           chmod +x ./gradlew
           ./gradlew :app_pojavlauncher:assembleDebug --no-daemon --stacktrace
 
-      - name: Verify and prepare installable APK
+      - name: Verify signature and prepare installable APK
         run: |
           set -euo pipefail
           APK="$(find upstream/app_pojavlauncher/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' | head -n 1)"
@@ -63,6 +89,8 @@ jobs:
           ls -lh dist/MobCraft-Launcher.apk
           unzip -t dist/MobCraft-Launcher.apk | tail -n 2
           unzip -l dist/MobCraft-Launcher.apk | grep -E 'AndroidManifest.xml|classes[0-9]*\\.dex' | head -n 10
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/MobCraft-Launcher.apk
+          keytool -printcert -jarfile dist/MobCraft-Launcher.apk | grep -E "Owner:|SHA256:|Public Key:"
 
       - name: Upload installable APK artifact
         uses: actions/upload-artifact@v4

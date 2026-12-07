@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: mobcraft-android-build
@@ -62,12 +62,26 @@ jobs:
           echo "APK source: $APK"
           ls -lh dist/MobCraft-Launcher.apk
           unzip -t dist/MobCraft-Launcher.apk | tail -n 2
-          unzip -l dist/MobCraft-Launcher.apk | grep -E 'AndroidManifest.xml|classes[0-9]*\.dex' | head -n 10
+          unzip -l dist/MobCraft-Launcher.apk | grep -E 'AndroidManifest.xml|classes[0-9]*\\.dex' | head -n 10
 
-      - name: Upload installable APK
+      - name: Upload installable APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: MobCraft-APK
           path: dist/MobCraft-Launcher.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish direct APK download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mobcraft-build-${{ github.run_number }}
+          name: MobCraft build #${{ github.run_number }}
+          body: |
+            MobCraft Launcher debug APK.
+            Download MobCraft-Launcher.apk directly; no ZIP extraction is needed.
+          files: dist/MobCraft-Launcher.apk
+          prerelease: true
+          make_latest: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

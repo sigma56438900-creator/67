@@ -43,18 +43,20 @@ jobs:
           git clone --branch v3_openjdk --depth 1 --recurse-submodules --shallow-submodules \
             https://github.com/AngelAuraMC/Amethyst-Android.git upstream
 
+      - name: Remove upstream default debug key
+        run: rm -f upstream/app_pojavlauncher/debug.keystore
+
       - name: Restore persistent MobCraft signing key
         uses: actions/cache@v4
         with:
           path: upstream/app_pojavlauncher/debug.keystore
-          key: mobcraft-debug-keystore-rsa2048-v1
+          key: mobcraft-debug-keystore-rsa2048-v2
 
       - name: Create modern signing key if needed
         run: |
           set -euo pipefail
           KEYSTORE="upstream/app_pojavlauncher/debug.keystore"
           if [ ! -s "$KEYSTORE" ]; then
-            rm -f "$KEYSTORE"
             keytool -genkeypair -v \
               -keystore "$KEYSTORE" \
               -storepass android \
@@ -67,7 +69,9 @@ jobs:
               -dname "CN=MobCraft Debug,O=MobCraft,C=US" \
               -noprompt
           fi
-          keytool -list -v -keystore "$KEYSTORE" -storepass android -alias androiddebugkey | grep -E "Alias name:|Entry type:|SHA256:"
+          keytool -list -v -keystore "$KEYSTORE" -storepass android -alias androiddebugkey > /tmp/mobcraft-key-info.txt
+          grep -q "2048-bit RSA key" /tmp/mobcraft-key-info.txt
+          grep -E "Alias name:|Entry type:|SHA256:|2048-bit RSA key" /tmp/mobcraft-key-info.txt
 
       - name: Apply MobCraft branding
         run: python3 scripts/brand_upstream.py upstream
@@ -89,7 +93,8 @@ jobs:
           ls -lh dist/MobCraft-Launcher.apk
           unzip -t dist/MobCraft-Launcher.apk | tail -n 2
           unzip -l dist/MobCraft-Launcher.apk | grep -E 'AndroidManifest.xml|classes[0-9]*\\.dex' | head -n 10
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/MobCraft-Launcher.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/MobCraft-Launcher.apk | tee /tmp/mobcraft-signature.txt
+          grep -q "key size (bits): 2048" /tmp/mobcraft-signature.txt
           keytool -printcert -jarfile dist/MobCraft-Launcher.apk | grep -E "Owner:|SHA256:|Public Key:"
 
       - name: Upload installable APK artifact

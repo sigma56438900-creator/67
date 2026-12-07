@@ -12,8 +12,12 @@ The upstream source is fetched during the GitHub Actions build with its required
 
 - Custom MobCraft Launcher branding and Android identity.
 - A redesigned launcher home screen.
-- Version profiles for Minecraft 1.16.5, 1.21.11 and 26.3, subject to upstream compatibility and the Java runtime required by each game version.
+- Version profiles for Minecraft 1.16.5, 1.21.11 and 26.3.
 - Build APKs through GitHub Actions.
+
+### Runtime compatibility note
+
+The upstream Amethyst branch currently documents bundled OpenJDK mobile runtimes 8, 17 and 21. Minecraft 26.3 requires Java 25, so 26.3 must remain marked as **not yet verified** until a compatible Java 25 Android runtime is integrated and tested. Do not assume that a successful APK build means every game version can already launch.
 
 ## Build
 

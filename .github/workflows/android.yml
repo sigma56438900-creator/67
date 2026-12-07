@@ -52,10 +52,22 @@ jobs:
           chmod +x ./gradlew
           ./gradlew :app_pojavlauncher:assembleDebug --no-daemon --stacktrace
 
-      - name: Upload APK
+      - name: Verify and prepare installable APK
+        run: |
+          set -euo pipefail
+          APK="$(find upstream/app_pojavlauncher/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' | head -n 1)"
+          test -n "$APK"
+          mkdir -p dist
+          cp "$APK" dist/MobCraft-Launcher.apk
+          echo "APK source: $APK"
+          ls -lh dist/MobCraft-Launcher.apk
+          unzip -t dist/MobCraft-Launcher.apk | tail -n 2
+          unzip -l dist/MobCraft-Launcher.apk | grep -E 'AndroidManifest.xml|classes[0-9]*\.dex' | head -n 10
+
+      - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: MobCraft-Launcher-debug
-          path: upstream/app_pojavlauncher/build/outputs/apk/debug/*.apk
+          name: MobCraft-APK
+          path: dist/MobCraft-Launcher.apk
           if-no-files-found: error
           retention-days: 14
